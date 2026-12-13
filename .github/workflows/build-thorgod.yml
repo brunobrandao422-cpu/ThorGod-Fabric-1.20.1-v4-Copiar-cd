@@ -27,24 +27,29 @@ jobs:
         run: |
           mkdir -p source
           unzip -q thorgod-fabric-1_20_1-v4-fase1.zip -d source
-          echo "Extracted files:"
+          echo "Extracted project files:"
           find source -maxdepth 3 -type f | head -80
 
-      - name: Locate Gradle wrapper
-        id: gradle
+      - name: Locate Gradle project
+        id: project
         run: |
-          WRAPPER="$(find source -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::Could not find gradlew inside the source ZIP."
+          BUILD_FILE="$(find source -type f -name build.gradle -o -name build.gradle.kts | head -n 1)"
+          if [ -z "$BUILD_FILE" ]; then
+            echo "::error::Could not find build.gradle or build.gradle.kts inside the ZIP."
             exit 1
           fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          chmod +x "$WRAPPER"
+          echo "Using Gradle project: $PROJECT_DIR"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Build mod
-        working-directory: ${{ steps.gradle.outputs.project_dir }}
-        run: ./gradlew build --no-daemon
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: gradle build --no-daemon
 
       - name: Upload JAR artifacts
         if: always()
